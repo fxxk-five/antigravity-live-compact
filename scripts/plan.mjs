@@ -62,7 +62,7 @@ export function readConfig(env = process.env) {
     codeMinLines: num("AGY_LIVE_COMPACT_CODE_MIN_LINES", 1500, 100),
     maxBoundedReadLines: num("AGY_LIVE_COMPACT_MAX_BOUNDED_LINES", 250, 20),
     maxBoundedCodeBytes: num("AGY_LIVE_COMPACT_MAX_BOUNDED_CODE_BYTES", 36864, 2048),
-    maxBoundedDocBytes: num("AGY_LIVE_COMPACT_MAX_BOUNDED_DOC_BYTES", 36864, 2048),
+    maxBoundedDocBytes: num("AGY_LIVE_COMPACT_MAX_BOUNDED_DOC_BYTES", 57344, 2048),
     maxBoundedJsonBytes: num("AGY_LIVE_COMPACT_MAX_BOUNDED_JSON_BYTES", 28672, 2048),
     maxBoundedLogBytes: num("AGY_LIVE_COMPACT_MAX_BOUNDED_LOG_BYTES", 14336, 1024),
     watermarkTokens: num("AGY_LIVE_COMPACT_WATERMARK_TOKENS", 120000, 10000),

@@ -34,7 +34,7 @@ const BINARY_EXTS = new Set([
   ".so", ".dylib", ".mp3", ".wav", ".mp4", ".mov", ".avi", ".mkv", ".woff", ".woff2", ".ttf",
 ]);
 
-const DOC_EXTS = new Set([".md", ".mdx", ".txt", ".rst"]);
+const DOC_EXTS = new Set([".md", ".mdx", ".rst"]);
 
 const CODE_EXTS = new Set([
   ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".py", ".go", ".rs", ".java",
@@ -202,7 +202,7 @@ function handleReadFile(payload, config) {
   const boundedByteCap = isCode
     ? (config.maxBoundedCodeBytes || 36864)
     : isDoc
-      ? (config.maxBoundedDocBytes || 36864)
+      ? (config.maxBoundedDocBytes || 57344)
       : isJson
         ? (config.maxBoundedJsonBytes || 28672)
         : (config.maxBoundedLogBytes || 14336);
@@ -231,7 +231,8 @@ function handleReadFile(payload, config) {
   if (content.includes("\u0000")) return { decision: "allow" };
 
   const allLines = content.replace(/\r\n/g, "\n").split("\n");
-  const isDenseOversizedFile = st.size >= Math.max(minBytes, boundedByteCap * 2);
+  const denseFloor = isDoc ? boundedByteCap : boundedByteCap * 2;
+  const isDenseOversizedFile = st.size >= Math.max(minBytes, denseFloor);
   if (allLines.length < minLines && !isDenseOversizedFile && (isCode || isJson || isDoc)) {
     return { decision: "allow" };
   }

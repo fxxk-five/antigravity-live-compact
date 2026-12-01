@@ -42,9 +42,22 @@ function runOriginalCommand(commandLine) {
       ].join("\r\n");
       tempPs1 = join(tmpdir(), `agy-lc-${process.pid}-${randomBytes(6).toString("hex")}.ps1`);
       writeFileSync(tempPs1, `\uFEFF${psScript}`, "utf8");
-      child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", tempPs1], {
+      // Pre-configure UTF-8 console encoding before invoking the temp script so
+      // PowerShell 5.1 parse-time syntax errors emit UTF-8 instead of CP936/GBK.
+      // Pass tempPs1 via env + WildcardPattern::Escape to avoid quoting/wildcard issues.
+      const invokeWrapper = [
+        "try { $OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Console]::OutputEncoding = $OutputEncoding; [Console]::InputEncoding = $OutputEncoding } catch {}",
+        "$__lc_p = $env:__AGY_LC_PS1",
+        "Remove-Item Env:\\__AGY_LC_PS1 -ErrorAction SilentlyContinue",
+        "$global:LASTEXITCODE = 0",
+        "& ([System.Management.Automation.WildcardPattern]::Escape($__lc_p))",
+        "if ($LASTEXITCODE -is [int] -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
+        "if (-not $?) { exit 1 }",
+        "exit 0",
+      ].join("; ");
+      child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", invokeWrapper], {
         cwd: process.cwd(),
-        env: process.env,
+        env: { ...process.env, __AGY_LC_PS1: tempPs1 },
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
       });

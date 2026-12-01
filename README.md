@@ -87,7 +87,7 @@ git clone https://github.com/fxxk-five/antigravity-live-compact.git ./.agents/pl
 
 ## 验证安装与日常管理
 
-安装完成后，可执行以下命令验证插件结构与 28 项内置门禁测试：
+安装完成后，可执行以下命令验证插件结构与 30 项内置门禁测试：
 
 ```powershell
 # Windows (PowerShell)
@@ -106,7 +106,7 @@ node ~/.gemini/config/plugins/live-compact/scripts/self-test.mjs
 预期输出：
 - `agy plugin list` 显示 `live-compact` 已启用
 - `agy plugin validate --strict` 通过（`skills 1, rules 1, hooks 1, mcpServers 1`）
-- `self-test.mjs` 输出 `ALL 28 LIVE-COMPACT GATE TESTS PASSED!`
+- `self-test.mjs` 输出 `ALL 30 LIVE-COMPACT GATE TESTS PASSED!`
 
 > [!TIP]
 > 在 Antigravity App 新建一个对话并发送“查看当前 Live Compact 统计信息”，如果能正常调用 `shadow_stats` 返回会话统计，即说明 Hooks 与 MCP 均已完整生效（已打开的旧对话建议新开对话或刷新后使用）。
@@ -135,7 +135,7 @@ Antigravity 主会话轨迹是**只增不减**的，单纯压缩单次工具输�
 ```mermaid
 flowchart LR
     A["Tool Call: run_command / read_file"] --> B{"PreToolUse Hook"}
-    B -->|"小输出(<=9.8KB&180行) / 窄范围读(<=250行且文档源码<=36KB) / 常规源码(<80KB) / JSON(<32KB)"| C["原样透传 (Verbatim)"]
+    B -->|"小输出(<=9.8KB&180行) / 窄范围读(<=250行且文档<=56KB、源码<=36KB) / 常规源码(<80KB) / JSON(<32KB)"| C["原样透传 (Verbatim)"]
     B -->|"超阈值大输出 / 无范围大日志"| D["本地写入 Shadow 原文 + SHA256 校验"]
     D -->|"备份失败 (Fail-Closed)"| C
     D -->|"备份成功且净节省 >=35% 且 >=1200 chars"| E["生成 Spine Card 进入上下文"]
@@ -253,7 +253,7 @@ antigravity-live-compact/
     ├── mcp-server.mjs                  # 零依赖 Stdio MCP Server (shadow_search/read/stats)
     ├── relay-session.mjs               # 零依赖“接力”换窗脚本（直连本地 ConversationService，绕代理防乱码）
     ├── update-check.mjs                # 后台非阻塞版本检查、SessionStart 升级提示与 --apply 一键升级
-    └── self-test.mjs                   # 28 项端到端门禁自测
+    └── self-test.mjs                   # 30 项端到端门禁自测
 ```
 
 ## 环境变量调优
@@ -273,7 +273,7 @@ antigravity-live-compact/
 | `AGY_LIVE_COMPACT_LOG_MIN_BYTES` | `16384` | 无行号范围 `read_file` 读取日志/文本文件的最小压缩字节数（且行数 >= 240） |
 | `AGY_LIVE_COMPACT_JSON_MIN_BYTES` | `32768` | 无行号范围 `read_file` 读取 JSON 文件的最小压缩字节数（且行数 >= 400） |
 | `AGY_LIVE_COMPACT_CODE_MIN_BYTES` | `81920` | 无行号范围 `read_file` 读取超大源码文件的最小压缩字节数（且行数 >= 1500） |
-| `AGY_LIVE_COMPACT_MAX_BOUNDED_LINES` | `250` | 指定 `StartLine`/`EndLine` 且范围不超过该值（且文档/源码切片 <= 36 KB，高密度日志 <= 14 KB）时直接原样透传 |
+| `AGY_LIVE_COMPACT_MAX_BOUNDED_LINES` | `250` | 指定 `StartLine`/`EndLine` 且范围不超过该值（且 Markdown/文档切片 <= 56 KB、源码切片 <= 36 KB，高密度日志/`.txt` <= 14 KB）时直接原样透传 |
 | `AGY_LIVE_COMPACT_WATERMARK_TOKENS` | `120000` | （可选，默认不启用 `PreInvocation` 同步 Hook，水位由 `shadow_stats` 按需直扫 `transcript_full.jsonl` 实时计算） |
 | `AGY_LIVE_COMPACT_SHADOW_DIR` | `~/.gemini/antigravity/live-compact/shadow` | 自定义本地 Shadow 备份根目录 |
 

@@ -751,11 +751,109 @@ try {
     "rules/AGENTS.md must include subagent GC redlines and baton-relay instructions",
   );
 
+  // 29. Long-line Chinese Markdown bounded read (<=56KB & <=250L) passes through while >56KB .md and .txt spills still compact
+  const longZhDoc = join(workDir, "current-status-long-zh.md");
+  writeFileSync(
+    longZhDoc,
+    Array.from(
+      { length: 220 },
+      (_, i) => `| WI-${String(i + 1).padStart(4, "0")} | 已完成 | 前端质量门禁与真实案件双分辨率视觉验收记录条目说明文本内容对齐校验以及独立联调环境回归测试证据链核查明细记录（含生产环境兼容性复核、边界条件验证与灰度放量观察结论汇总） |\n`,
+    ).join(""),
+    "utf8",
+  );
+  const longZh160Bytes = Buffer.byteLength(
+    readFileSync(longZhDoc, "utf8").split("\n").slice(0, 160).join("\n"),
+    "utf8",
+  );
+  assert.ok(longZh160Bytes > 36864 && longZh160Bytes <= 57344, `longZh160Bytes=${longZh160Bytes}`);
+  const hookLongZh160 = spawnSync(process.execPath, [join(HERE, "hook-dispatch.mjs")], {
+    input: JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "conv-v211",
+      toolCall: { id: "c_long_zh_160", name: "read_file", args: { Path: longZhDoc, StartLine: 1, EndLine: 160 } },
+    }),
+    encoding: "utf8",
+    env: { ...process.env, AGY_LIVE_COMPACT_SHADOW_DIR: shadowDir },
+  });
+  assert.equal(JSON.parse(hookLongZh160.stdout).overwrite, undefined, "160-line ~48KB Chinese Markdown bounded read must pass through raw");
+
+  const hookLongZh220 = spawnSync(process.execPath, [join(HERE, "hook-dispatch.mjs")], {
+    input: JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "conv-v211",
+      toolCall: { id: "c_long_zh_220", name: "read_file", args: { Path: longZhDoc, StartLine: 1, EndLine: 220 } },
+    }),
+    encoding: "utf8",
+    env: { ...process.env, AGY_LIVE_COMPACT_SHADOW_DIR: shadowDir },
+  });
+  assert.ok(JSON.parse(hookLongZh220.stdout).overwrite?.Path?.includes("card-raw-"), "220-line >56KB Markdown slice must still compact");
+
+  const spillTxt = join(workDir, "spill-search.txt");
+  writeFileSync(
+    spillTxt,
+    Array.from({ length: 160 }, (_, i) => `match ${i + 1}: src/module_${i}.mjs:42 payload=${"x".repeat(260)}\n`).join(""),
+    "utf8",
+  );
+  const hookSpillTxt = spawnSync(process.execPath, [join(HERE, "hook-dispatch.mjs")], {
+    input: JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "conv-v211",
+      toolCall: { id: "c_spill_txt", name: "read_file", args: { Path: spillTxt, StartLine: 1, EndLine: 160 } },
+    }),
+    encoding: "utf8",
+    env: { ...process.env, AGY_LIVE_COMPACT_SHADOW_DIR: shadowDir },
+  });
+  assert.ok(JSON.parse(hookSpillTxt.stdout).overwrite?.Path?.includes("card-raw-"), "45KB .txt spill bounded read must stay on 14KB log cap and compact");
+
+  const mediumJson = join(workDir, "medium-38kb.json");
+  const mediumJsonStr = JSON.stringify(
+    { items: Array.from({ length: 80 }, (_, i) => ({ id: i + 1, desc: `payload_${i}_${"a".repeat(420)}` })) },
+    null,
+    2,
+  );
+  writeFileSync(mediumJson, mediumJsonStr, "utf8");
+  const mediumJsonBytes = Buffer.byteLength(mediumJsonStr, "utf8");
+  const mediumJsonLines = mediumJsonStr.split("\n").length;
+  assert.ok(mediumJsonBytes > 32768 && mediumJsonBytes < 56000 && mediumJsonLines < 400, `mediumJson=${mediumJsonBytes}B/${mediumJsonLines}L`);
+  const hookMedJson = spawnSync(process.execPath, [join(HERE, "hook-dispatch.mjs")], {
+    input: JSON.stringify({
+      hookEventName: "PreToolUse",
+      conversationId: "conv-v211",
+      toolCall: { id: "c_med_json", name: "read_file", args: { Path: mediumJson } },
+    }),
+    encoding: "utf8",
+    env: { ...process.env, AGY_LIVE_COMPACT_SHADOW_DIR: shadowDir },
+  });
+  assert.equal(JSON.parse(hookMedJson.stdout).overwrite, undefined, "32-56KB <400-line JSON must still respect jsonMinLines=400 and pass through");
+
+  // 30. Windows PowerShell parse-time syntax errors emit clean UTF-8 (no replacement mojibake) and non-zero exit code
+  if (process.platform === "win32") {
+    const parseErrSpec = join(tmp, "spec-ps-parse-err.json");
+    writeFileSync(
+      parseErrSpec,
+      JSON.stringify({
+        cmd: "$v = ($missing ?? 'fallback')",
+        convId: "conv-v211-ps",
+        callId: "call_ps_parse_err",
+        shadowRoot: shadowDir,
+      }),
+      "utf8",
+    );
+    const parseErrRes = spawnSync(process.execPath, [join(HERE, "live-compact-exec.mjs"), parseErrSpec], {
+      encoding: "utf8",
+      env: { ...process.env, AGY_LIVE_COMPACT_SHADOW_DIR: shadowDir },
+    });
+    assert.notEqual(parseErrRes.status, 0, "PowerShell parse-time syntax error must return non-zero exit code");
+    const parseCombined = `${parseErrRes.stdout || ""}${parseErrRes.stderr || ""}`;
+    assert.ok(parseCombined.trim().length > 0, "PowerShell parse error must emit diagnostic output");
+    assert.equal(parseCombined.includes("\uFFFD"), false, `PowerShell parse error output must not contain mojibake: ${parseCombined.slice(0, 120)}`);
+  }
+
   assert.ok(estimateTokens("中文测试 hello world") > 0);
   assert.equal(isToolFailure("ok", false, 0), false);
   assert.equal(isToolFailure("ok", false, 1), true);
 
-  console.log("ALL 28 LIVE-COMPACT GATE TESTS PASSED!");
+  console.log("ALL 30 LIVE-COMPACT GATE TESTS PASSED!");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
