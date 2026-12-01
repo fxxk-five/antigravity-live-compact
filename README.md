@@ -282,3 +282,4 @@ antigravity-live-compact/
 [MIT License](./LICENSE)
 
 本项目面向 Google Antigravity 重新实现，核心理念与压缩策略借鉴并改编自 [Tranquillitatis-Lab/dsh-live-compact](https://github.com/Tranquillitatis-Lab/dsh-live-compact)（MIT License, Copyright (c) 2026 Merkyor）。
+[![M8ven Score](https://m8ven.ai/badge/mcp/fxxk-five-antigravity-live-compact-uuq4tm?v=964b6085a55fc014a7ae7de9383a2a74)](https://m8ven.ai/mcp/fxxk-five-antigravity-live-compact-uuq4tm?s=readme)
